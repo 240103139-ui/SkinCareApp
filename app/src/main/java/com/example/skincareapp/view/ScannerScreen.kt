@@ -21,6 +21,9 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import androidx.camera.core.CameraSelector
+import android.content.Context
+import java.io.File
+import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -415,5 +418,43 @@ private fun CameraXPreview(
     AndroidView(
         factory = { previewView },
         modifier = modifier
+    )
+}
+private fun captureImage(
+    context: Context,
+    capture: ImageCapture,
+    onSaved: (Uri) -> Unit,
+    onError: (String) -> Unit
+) {
+    val file = File(
+        context.cacheDir,
+        "skin_${System.currentTimeMillis()}.jpg"
+    )
+
+    val options = ImageCapture.OutputFileOptions
+        .Builder(file)
+        .build()
+
+    capture.takePicture(
+        options,
+        ContextCompat.getMainExecutor(context),
+        object : ImageCapture.OnImageSavedCallback {
+
+            override fun onImageSaved(
+                outputFileResults: ImageCapture.OutputFileResults
+            ) {
+                onSaved(Uri.fromFile(file))
+            }
+
+            override fun onError(
+                exception: ImageCaptureException
+            ) {
+                file.delete()
+
+                onError(
+                    exception.message ?: "Photo capture failed"
+                )
+            }
+        }
     )
 }
