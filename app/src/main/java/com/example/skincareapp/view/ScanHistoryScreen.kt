@@ -29,6 +29,9 @@ import com.example.skincareapp.viewmodel.ProductViewModel
 import com.example.skincareapp.viewmodel.ScanHistoryViewModel
 import java.text.DateFormat
 import java.util.Date
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import com.example.skincareapp.viewmodel.HistoryPreferencesViewModel
 
 private val Green = Color(0xFF238367)
@@ -52,6 +55,35 @@ fun ScanHistoryScreen(
     var showClearDialog by remember { mutableStateOf(false) }
     var editingProductId by remember { mutableStateOf<Int?>(null) }
     var noteText by remember { mutableStateOf("") }
+    val context = LocalContext.current
+
+    var exportMessage by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val output = context.contentResolver
+                    .openOutputStream(uri)
+                    ?: error("Cannot open file")
+
+                output.bufferedWriter(Charsets.UTF_8).use { writer ->
+                    writer.write("\uFEFF")
+                    writer.write(
+                        generateHistoryCsv(history, products)
+                    )
+                }
+
+                exportMessage = "History exported successfully"
+            } catch (e: Exception) {
+                exportMessage =
+                    "Export failed: ${e.message ?: "Unknown error"}"
+            }
+        }
+    }
 
     val filteredHistory = history
         .filter { record ->
