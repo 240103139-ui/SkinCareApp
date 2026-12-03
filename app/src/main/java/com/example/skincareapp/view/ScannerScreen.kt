@@ -1,4 +1,3 @@
-
 package com.example.skincareapp.view
 
 import android.graphics.Bitmap
@@ -23,11 +22,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.example.skincareapp.R
 
 private val Green = Color(0xFF238367)
 private val Cream = Color(0xFFFAFAF5)
@@ -35,32 +36,34 @@ private val LightGreen = Color(0xFFDCEBDD)
 
 @Composable
 fun ScannerScreen(
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onProductChosen: (Int) -> Unit
 ) {
     var scanMode by remember { mutableStateOf("Ingredient list") }
     var photoUri by remember { mutableStateOf<Uri?>(null) }
     var cameraPhoto by remember { mutableStateOf<Bitmap?>(null) }
     var manualText by remember { mutableStateOf("") }
     var showManualInput by remember { mutableStateOf(false) }
-    var ingredients by remember {
-        mutableStateOf<List<String>>(emptyList())
-    }
+    var ingredients by remember { mutableStateOf<List<String>>(emptyList()) }
+    var showProductPicker by remember { mutableStateOf(false) }
 
     val galleryLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
+        contract = ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri != null) {
             photoUri = uri
             cameraPhoto = null
+            showProductPicker = true
         }
     }
 
     val cameraLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.TakePicturePreview()
+        contract = ActivityResultContracts.TakePicturePreview()
     ) { bitmap ->
         if (bitmap != null) {
             cameraPhoto = bitmap
             photoUri = null
+            showProductPicker = true
         }
     }
 
@@ -77,23 +80,13 @@ fun ScannerScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.Default.ArrowBack,
-                            contentDescription = "Back",
-                            tint = Green
-                        )
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Green)
                     }
-
-                    Text(
-                        "Scan label",
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Text("Scan label", fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
     ) { padding ->
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -101,102 +94,83 @@ fun ScannerScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(18.dp)
         ) {
-
-            Text(
-                "Know what's inside.",
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Bold
-            )
-
+            Text("Know what's inside.", fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
-
             Text(
-                "Capture a cosmetic label or enter its " +
-                        "ingredients manually.",
+                "Capture a cosmetic label or enter its ingredients manually.",
                 color = Color.Gray,
                 fontSize = 14.sp,
                 lineHeight = 20.sp
             )
-
             Spacer(Modifier.height(24.dp))
 
             Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(310.dp),
+                modifier = Modifier.fillMaxWidth().height(310.dp),
                 shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = LightGreen
-                )
+                colors = CardDefaults.cardColors(containerColor = LightGreen)
             ) {
                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(16.dp),
+                    modifier = Modifier.fillMaxSize().padding(16.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     when {
-                        cameraPhoto != null -> {
+                        cameraPhoto != null -> Image(
+                            bitmap = cameraPhoto!!.asImageBitmap(),
+                            contentDescription = "Captured photo",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        photoUri != null -> AndroidView(
+                            factory = { context ->
+                                ImageView(context).apply {
+                                    scaleType = ImageView.ScaleType.FIT_CENTER
+                                }
+                            },
+                            update = { imageView -> imageView.setImageURI(photoUri) },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        else -> Column(
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
                             Image(
-                                bitmap = cameraPhoto!!.asImageBitmap(),
-                                contentDescription = "Camera photo",
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.fillMaxSize()
+                                painter = painterResource(R.drawable.arencia),
+                                contentDescription = "Example Arencia cosmetic product",
+                                modifier = Modifier.fillMaxWidth().height(230.dp),
+                                contentScale = ContentScale.Fit
                             )
-                        }
-
-                        photoUri != null -> {
-                            AndroidView(
-                                factory = { context ->
-                                    ImageView(context).apply {
-                                        scaleType =
-                                            ImageView.ScaleType.FIT_CENTER
-                                    }
-                                },
-                                update = { imageView ->
-                                    imageView.setImageURI(photoUri)
-                                },
-                                modifier = Modifier.fillMaxSize()
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "Sample cosmetic product",
+                                fontSize = 13.sp,
+                                color = Green,
+                                fontWeight = FontWeight.Medium
                             )
-                        }
-
-                        else -> {
-                            Column(
-                                horizontalAlignment =
-                                    Alignment.CenterHorizontally
-                            ) {
-                                Icon(
-                                    Icons.Default.CameraAlt,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(65.dp),
-                                    tint = Green
-                                )
-
-                                Spacer(Modifier.height(18.dp))
-
-                                Text(
-                                    "No label in view",
-                                    fontSize = 19.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-
-                                Spacer(Modifier.height(10.dp))
-
-                                Text(
-                                    "Take a photo or upload " +
-                                            "an ingredient label.",
-                                    fontSize = 13.sp,
-                                    color = Color.DarkGray,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
                         }
                     }
                 }
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(14.dp))
+            OutlinedButton(
+                onClick = {
+                    cameraPhoto = null
+                    photoUri = null
+                    showProductPicker = true
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text("Try sample cosmetic", color = Green)
+            }
+            Text(
+                "Demo mode: product identification is not automatic yet.",
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
+                fontSize = 12.sp,
+                color = Color.Gray
+            )
 
+            Spacer(Modifier.height(18.dp))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -214,7 +188,6 @@ fun ScannerScreen(
                     )
                 }
             }
-
             if (scanMode == "Barcode") {
                 Text(
                     "Barcode recognition is not available yet.",
@@ -224,55 +197,34 @@ fun ScannerScreen(
             }
 
             Spacer(Modifier.height(20.dp))
-
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 OutlinedButton(
-                    onClick = {
-                        galleryLauncher.launch("image/*")
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(60.dp),
+                    onClick = { galleryLauncher.launch("image/*") },
+                    modifier = Modifier.weight(1f).height(60.dp),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Icon(
-                        Icons.Default.PhotoLibrary,
-                        contentDescription = null
-                    )
+                    Icon(Icons.Default.PhotoLibrary, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
                     Text("Upload")
                 }
-
                 Button(
-                    onClick = {
-                        cameraLauncher.launch(null)
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(60.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Green
-                    ),
+                    onClick = { cameraLauncher.launch(null) },
+                    modifier = Modifier.weight(1f).height(60.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Green),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Icon(
-                        Icons.Default.CameraAlt,
-                        contentDescription = null
-                    )
+                    Icon(Icons.Default.CameraAlt, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
                     Text("Camera")
                 }
             }
 
             Spacer(Modifier.height(20.dp))
-
             TextButton(
-                onClick = {
-                    showManualInput = !showManualInput
-                },
+                onClick = { showManualInput = !showManualInput },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
@@ -281,10 +233,8 @@ fun ScannerScreen(
                     fontWeight = FontWeight.SemiBold
                 )
             }
-
             if (showManualInput) {
                 Spacer(Modifier.height(12.dp))
-
                 OutlinedTextField(
                     value = manualText,
                     onValueChange = {
@@ -292,17 +242,11 @@ fun ScannerScreen(
                         ingredients = emptyList()
                     },
                     label = { Text("Ingredients") },
-                    placeholder = {
-                        Text("Water, Glycerin, Linalool")
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(150.dp),
+                    placeholder = { Text("Water, Glycerin, Linalool") },
+                    modifier = Modifier.fillMaxWidth().height(150.dp),
                     shape = RoundedCornerShape(14.dp)
                 )
-
                 Spacer(Modifier.height(12.dp))
-
                 Button(
                     onClick = {
                         ingredients = manualText
@@ -312,34 +256,22 @@ fun ScannerScreen(
                     },
                     enabled = manualText.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Green
-                    )
+                    colors = ButtonDefaults.buttonColors(containerColor = Green)
                 ) {
                     Text("Review ingredients")
                 }
             }
-
             if (ingredients.isNotEmpty()) {
                 Spacer(Modifier.height(20.dp))
-
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Default.CheckCircle,
-                        contentDescription = null,
-                        tint = Green
-                    )
-
+                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Green)
                     Spacer(Modifier.width(8.dp))
-
                     Text(
                         "${ingredients.size} ingredients entered",
                         fontWeight = FontWeight.Bold
                     )
                 }
-
                 Spacer(Modifier.height(12.dp))
-
                 ingredients.forEach { ingredient ->
                     Text(
                         "• $ingredient",
@@ -348,8 +280,45 @@ fun ScannerScreen(
                     )
                 }
             }
-
             Spacer(Modifier.height(24.dp))
         }
+    }
+
+    if (showProductPicker) {
+        AlertDialog(
+            onDismissRequest = { showProductPicker = false },
+            title = { Text("Choose a demo product") },
+            text = {
+                Column {
+                    Text(
+                        "Photo recognition is not implemented yet. Choose a product to see its demo scan results.",
+                        fontSize = 13.sp,
+                        color = Color.Gray
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    listOf(
+                        1 to "Camomile Cleansing Oil",
+                        2 to "Arencia Vitamin C Booster",
+                        3 to "UNOVE Deep Damage Repair",
+                        4 to "AESTURA ATOBARRIER365"
+                    ).forEach { (id, name) ->
+                        TextButton(
+                            onClick = {
+                                showProductPicker = false
+                                onProductChosen(id)
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(name, color = Green)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showProductPicker = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }

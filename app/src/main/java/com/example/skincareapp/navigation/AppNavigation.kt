@@ -67,6 +67,11 @@ fun AppNavigation() {
             ScannerScreen(
                 onBack = {
                     navController.popBackStack()
+                },
+                onProductChosen = { productId ->
+                    navController.navigate(
+                        "scan_results/$productId"
+                    )
                 }
             )
         }

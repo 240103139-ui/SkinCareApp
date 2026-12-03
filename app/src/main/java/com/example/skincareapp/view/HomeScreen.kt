@@ -218,13 +218,12 @@ fun HomeScreen(
             )
 
             Spacer(modifier = Modifier.height(14.dp))
-
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 ExploreCard(
                     title = "Skincare Finder",
-                    icon = Icons.Default.Spa,
+                    icon = Icons.Default.FaceRetouchingNatural,
                     color = Color(0xFFF5DFE1),
                     modifier = Modifier
                         .weight(1f)
@@ -239,7 +238,9 @@ fun HomeScreen(
                     color = Color(0xFFE7DFF2),
                     modifier = Modifier
                         .weight(1f)
-                        .clickable { onProductsClick() }
+                        .clickable {
+                            onProductsClick()
+                        }
                 )
             }
 
@@ -249,15 +250,19 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 ExploreCard(
-                    title = "Skincare Finder",
-                    icon = Icons.Default.Spa,
-                    color = Color(0xFFF5DFE1),
-                    modifier = Modifier.weight(1f)
+                    title = "Scan History",
+                    icon = Icons.Default.History,
+                    color = Color(0xFFE1EFE7),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable {
+                            onHistoryClick()
+                        }
                 )
 
                 ExploreCard(
                     title = "Hair Lab",
-                    icon = Icons.Default.Face,
+                    icon = Icons.Default.ContentCut,
                     color = Color(0xFFDCE7F1),
                     modifier = Modifier.weight(1f)
                 )
@@ -352,7 +357,7 @@ fun ExploreCard(
             Icon(
                 imageVector = icon,
                 contentDescription = title,
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(36.dp),
                 tint = Green
             )
 
