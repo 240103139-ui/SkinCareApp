@@ -152,6 +152,28 @@ fun ScanHistoryScreen(
                 .padding(horizontal = 16.dp)
         ) {
             Spacer(Modifier.height(16.dp))
+            OutlinedButton(
+                onClick = {
+                    exportMessage = null
+                    exportLauncher.launch("skincare_history.csv")
+                },
+                enabled = history.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text("Export History (CSV)")
+            }
+
+            exportMessage?.let { message ->
+                Text(
+                    text = message,
+                    color = Green,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
 
             OutlinedTextField(
                 value = searchQuery,
