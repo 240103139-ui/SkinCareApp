@@ -405,3 +405,44 @@ private fun HistoryProductCard(
         }
     }
 }
+private fun csvCell(value: String): String {
+    val dangerous = listOf("=", "+", "-", "@")
+
+    val safeValue =
+        if (dangerous.any { value.trimStart().startsWith(it) }) {
+            "'$value"
+        } else {
+            value
+        }
+
+    return "\"" + safeValue.replace("\"", "\"\"") + "\""
+}
+
+private fun generateHistoryCsv(
+    history: List<ScanRecord>,
+    products: List<Product>
+): String {
+    return buildString {
+        append("Product ID,Product Name,Brand,Saved At,Note\r\n")
+
+        history.forEach { record ->
+            val product = products.find {
+                it.id == record.productId
+            }
+
+            val date = DateFormat.getDateTimeInstance()
+                .format(Date(record.savedAt))
+
+            val values = listOf(
+                record.productId.toString(),
+                product?.name.orEmpty(),
+                product?.brand.orEmpty(),
+                date,
+                record.note
+            )
+
+            append(values.joinToString(",") { csvCell(it) })
+            append("\r\n")
+        }
+    }
+}
