@@ -33,6 +33,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import com.example.skincareapp.viewmodel.HistoryPreferencesViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val Green = Color(0xFF238367)
 private val Cream = Color(0xFFFAFAF5)
@@ -84,6 +87,50 @@ fun ScanHistoryScreen(
             }
         }
     }
+
+    val importScope = rememberCoroutineScope()
+
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            importScope.launch {
+                try {
+                    val records = withContext(Dispatchers.IO) {
+                        val csv = context.contentResolver
+                            .openInputStream(uri)
+                            ?.bufferedReader(Charsets.UTF_8)
+                            ?.use { it.readText() }
+                            ?: error("Cannot read CSV file")
+
+                        parseHistoryCsv(
+                            csv,
+                            products.map { it.id }.toSet()
+                        )
+                    }
+
+                    require(records.isNotEmpty()) {
+                        "No products found"
+                    }
+
+                    historyViewModel.importScans(records) { result ->
+                        exportMessage = result.fold(
+                            onSuccess = { count ->
+                                "$count products imported successfully"
+                            },
+                            onFailure = { error ->
+                                "Import failed: ${error.message}"
+                            }
+                        )
+                    }
+                } catch (e: Exception) {
+                    exportMessage =
+                        "Import failed: ${e.message}"
+                }
+            }
+        }
+    }
+
 
     val filteredHistory = history
         .filter { record ->
@@ -163,6 +210,23 @@ fun ScanHistoryScreen(
             ) {
                 Text("Export History (CSV)")
             }
+
+            Spacer(Modifier.height(8.dp))
+
+            Button(
+                onClick = {
+                    exportMessage = null
+                    importLauncher.launch(arrayOf("*/*"))
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Green
+                ),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text("Import History (CSV)")
+            }
+
 
             exportMessage?.let { message ->
                 Text(
@@ -477,7 +541,7 @@ private fun generateHistoryCsv(
     products: List<Product>
 ): String {
     return buildString {
-        append("Product ID,Product Name,Brand,Saved At,Note\r\n")
+        append("Product ID,Product Name,Brand,Saved At,Note,Saved At Millis\r\n")
 
         history.forEach { record ->
             val product = products.find {
@@ -494,9 +558,104 @@ private fun generateHistoryCsv(
                 date,
                 record.note
             )
-
+            record.savedAt.toString()
             append(values.joinToString(",") { csvCell(it) })
             append("\r\n")
         }
     }
 }
+private fun parseHistoryCsv(
+    csv: String,
+    validProductIds: Set<Int>
+): List<ScanRecord> {
+    val text = csv.removePrefix("\uFEFF")
+    val rows = mutableListOf<List<String>>()
+    val row = mutableListOf<String>()
+    val field = StringBuilder()
+    var inQuotes = false
+    var index = 0
+
+    while (index < text.length) {
+        val char = text[index]
+
+        when {
+            char == '"' && inQuotes &&
+                    index + 1 < text.length &&
+                    text[index + 1] == '"' -> {
+                field.append('"')
+                index++
+            }
+
+            char == '"' -> inQuotes = !inQuotes
+
+            char == ',' && !inQuotes -> {
+                row.add(field.toString())
+                field.setLength(0)
+            }
+
+            char == '\n' && !inQuotes -> {
+                row.add(field.toString().trimEnd('\r'))
+                field.setLength(0)
+
+                if (row.any { it.isNotBlank() }) {
+                    rows.add(row.toList())
+                }
+                row.clear()
+            }
+
+            else -> field.append(char)
+        }
+        index++
+    }
+
+    require(!inQuotes) { "Invalid CSV format" }
+
+    if (field.isNotEmpty() || row.isNotEmpty()) {
+        row.add(field.toString())
+        rows.add(row.toList())
+    }
+
+    require(rows.isNotEmpty()) { "CSV file is empty" }
+
+    val header = rows.first().map { it.trim() }
+    val expected = listOf(
+        "Product ID", "Product Name",
+        "Brand", "Saved At", "Note"
+    )
+
+    require(header.take(5) == expected) {
+        "Unsupported CSV file"
+    }
+
+    return rows.drop(1).mapIndexed { number, values ->
+        require(values.size == 5 || values.size == 6) {
+            "Invalid row ${number + 2}"
+        }
+
+        val productId = values[0].trim().toIntOrNull()
+            ?: error("Invalid product ID")
+
+        require(productId in validProductIds) {
+            "Product $productId is not in the local catalog"
+        }
+
+        val savedAt = if (values.size == 6) {
+            values[5].trim().toLongOrNull()
+        } else {
+            values[3].trim().toLongOrNull()
+                ?: runCatching {
+                    DateFormat.getDateTimeInstance()
+                        .parse(values[3])?.time
+                }.getOrNull()
+        } ?: error("Invalid saved date")
+
+        require(savedAt > 0) { "Invalid timestamp" }
+
+        ScanRecord(
+            productId = productId,
+            savedAt = savedAt,
+            note = values[4]
+        )
+    }.distinctBy { it.productId }
+}
+

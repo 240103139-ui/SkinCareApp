@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-
+import com.example.skincareapp.data.local.SavedScanEntity
 class ScanHistoryViewModel(
     private val repository: SavedScanRepository
 ) : ViewModel() {
@@ -59,4 +59,27 @@ class ScanHistoryViewModel(
             repository.updateNote(productId, note.trim())
         }
     }
+
+    fun importScans(
+        records: List<ScanRecord>,
+        onFinished: (Result<Int>) -> Unit
+    ) {
+        viewModelScope.launch {
+            val result = runCatching {
+                val scans = records.map { record ->
+                    SavedScanEntity(
+                        productId = record.productId,
+                        savedAt = record.savedAt,
+                        note = record.note
+                    )
+                }
+
+                repository.importScans(scans)
+                scans.size
+            }
+
+            onFinished(result)
+        }
+    }
+
 }

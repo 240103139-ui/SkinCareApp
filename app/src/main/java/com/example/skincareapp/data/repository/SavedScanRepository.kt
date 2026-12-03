@@ -32,4 +32,7 @@ class SavedScanRepository(
     suspend fun clearHistory() {
         dao.clearHistory()
     }
+    suspend fun importScans(scans: List<SavedScanEntity>) {
+        dao.importScans(scans)
+    }
 }

@@ -15,7 +15,7 @@ object RetrofitClient {
                 .newBuilder()
                 .header(
                     "User-Agent",
-                    "SkinCareApp/1.0 (Android educational project)"
+                    "SkinCareApp/1.0"
                 )
                 .build()
 

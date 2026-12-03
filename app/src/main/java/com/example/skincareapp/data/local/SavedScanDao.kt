@@ -8,7 +8,8 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface SavedScanDao {
-
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun importScans(scans: List<SavedScanEntity>)
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertScan(scan: SavedScanEntity)
 
