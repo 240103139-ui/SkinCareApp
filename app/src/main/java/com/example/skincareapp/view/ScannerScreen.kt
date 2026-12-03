@@ -54,7 +54,13 @@ fun ScannerScreen(
 ) {
     var scanMode by remember { mutableStateOf("Ingredient list") }
     var photoUri by remember { mutableStateOf<Uri?>(null) }
-    var cameraPhoto by remember { mutableStateOf<Bitmap?>(null) }
+    var imageCapture by remember {
+        mutableStateOf<ImageCapture?>(null)
+    }
+
+    var takingPhoto by remember {
+        mutableStateOf(false)
+    }
     var manualText by remember { mutableStateOf("") }
     var showManualInput by remember { mutableStateOf(false) }
     var ingredients by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -80,17 +86,7 @@ fun ScannerScreen(
     ) { uri ->
         if (uri != null) {
             photoUri = uri
-            cameraPhoto = null
-            showProductPicker = true
-        }
-    }
-
-    val cameraLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.TakePicturePreview()
-    ) { bitmap ->
-        if (bitmap != null) {
-            cameraPhoto = bitmap
-            photoUri = null
+            showCamera = false
             showProductPicker = true
         }
     }
@@ -142,12 +138,54 @@ fun ScannerScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     when {
-                        cameraPhoto != null -> Image(
-                            bitmap = cameraPhoto!!.asImageBitmap(),
-                            contentDescription = "Captured photo",
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        showCamera -> {
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                CameraXPreview(
+                                    lensFacing = CameraSelector.LENS_FACING_BACK,
+                                    onReady = { imageCapture = it },
+                                    onError = { cameraError = it },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f)
+                                )
+
+                                Spacer(Modifier.height(10.dp))
+
+                                Button(
+                                    enabled = imageCapture != null && !takingPhoto,
+                                    onClick = {
+                                        val capture = imageCapture
+
+                                        if (capture != null) {
+                                            takingPhoto = true
+
+                                            captureImage(
+                                                context = context,
+                                                capture = capture,
+                                                onSaved = { uri ->
+                                                    photoUri = uri
+                                                    showCamera = false
+                                                    imageCapture = null
+                                                    takingPhoto = false
+                                                },
+                                                onError = { error ->
+                                                    cameraError = error
+                                                    takingPhoto = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                ) {
+                                    Text(
+                                        if (takingPhoto) "Capturing..."
+                                        else "Take photo"
+                                    )
+                                }
+                            }
+                        }
                         photoUri != null -> AndroidView(
                             factory = { context ->
                                 ImageView(context).apply {
@@ -181,7 +219,8 @@ fun ScannerScreen(
             Spacer(Modifier.height(14.dp))
             OutlinedButton(
                 onClick = {
-                    cameraPhoto = null
+                    showCamera = false
+                    imageCapture = null
                     photoUri = null
                     showProductPicker = true
                 },
@@ -199,6 +238,23 @@ fun ScannerScreen(
             )
 
             Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(18.dp))
+
+            cameraError?.let { error ->
+                Text(
+                    text = error,
+                    color = MaterialTheme.colorScheme.error,
+                    fontSize = 13.sp
+                )
+
+                Spacer(Modifier.height(8.dp))
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+            }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -239,7 +295,23 @@ fun ScannerScreen(
                     Text("Upload")
                 }
                 Button(
-                    onClick = { cameraLauncher.launch(null) },
+                    onClick = {
+                        cameraError = null
+                        imageCapture = null
+
+                        if (
+                            ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.CAMERA
+                            ) == PackageManager.PERMISSION_GRANTED
+                        ) {
+                            showCamera = true
+                        } else {
+                            permissionLauncher.launch(
+                                Manifest.permission.CAMERA
+                            )
+                        }
+                    },
                     modifier = Modifier.weight(1f).height(60.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Green),
                     shape = RoundedCornerShape(14.dp)
