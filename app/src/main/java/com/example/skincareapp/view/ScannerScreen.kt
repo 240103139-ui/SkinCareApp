@@ -67,7 +67,9 @@ fun ScannerScreen(
     var showProductPicker by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
-
+    var lensFacing by remember {
+        mutableIntStateOf(CameraSelector.LENS_FACING_BACK)
+    }
     var showCamera by remember { mutableStateOf(false) }
     var cameraError by remember { mutableStateOf<String?>(null) }
 
@@ -143,8 +145,33 @@ fun ScannerScreen(
                                 modifier = Modifier.fillMaxSize(),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
+                                Row {
+                                    TextButton(
+                                        onClick = {
+                                            showCamera = false
+                                            imageCapture = null
+                                        }
+                                    ) {
+                                        Text("Cancel")
+                                    }
+
+                                    TextButton(
+                                        onClick = {
+                                            imageCapture = null
+
+                                            lensFacing =
+                                                if (lensFacing == CameraSelector.LENS_FACING_BACK) {
+                                                    CameraSelector.LENS_FACING_FRONT
+                                                } else {
+                                                    CameraSelector.LENS_FACING_BACK
+                                                }
+                                        }
+                                    ) {
+                                        Text("Switch camera")
+                                    }
+                                }
                                 CameraXPreview(
-                                    lensFacing = CameraSelector.LENS_FACING_BACK,
+                                    lensFacing = lensFacing,
                                     onReady = { imageCapture = it },
                                     onError = { cameraError = it },
                                     modifier = Modifier
@@ -259,6 +286,17 @@ fun ScannerScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
+                if (!showCamera && photoUri != null) {
+                    TextButton(
+                        onClick = {
+                            imageCapture = null
+                            photoUri = null
+                            showCamera = true
+                        }
+                    ) {
+                        Text("Retake photo")
+                    }
+                }
                 listOf("Ingredient list", "Barcode").forEach { mode ->
                     FilterChip(
                         selected = scanMode == mode,
