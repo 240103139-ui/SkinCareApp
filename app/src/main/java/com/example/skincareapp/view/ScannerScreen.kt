@@ -20,6 +20,12 @@ import androidx.compose.runtime.*
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -340,4 +346,74 @@ fun ScannerScreen(
             }
         )
     }
+}
+
+@Composable
+private fun CameraXPreview(
+    lensFacing: Int,
+    onReady: (ImageCapture) -> Unit,
+    onError: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    val previewView = remember(context) {
+        PreviewView(context)
+    }
+
+    DisposableEffect(lifecycleOwner, lensFacing) {
+        val future = ProcessCameraProvider.getInstance(context)
+        var active = true
+
+        future.addListener({
+            if (active) {
+                try {
+                    val provider = future.get()
+
+                    val preview = Preview.Builder()
+                        .build()
+
+                    preview.setSurfaceProvider(
+                        previewView.surfaceProvider
+                    )
+
+                    val capture = ImageCapture.Builder()
+                        .build()
+
+                    provider.unbindAll()
+
+                    val selector = CameraSelector.Builder()
+                        .requireLensFacing(lensFacing)
+                        .build()
+
+                    provider.bindToLifecycle(
+                        lifecycleOwner,
+                        selector,
+                        preview,
+                        capture
+                    )
+
+                    onReady(capture)
+                } catch (e: Exception) {
+                    onError(e.message ?: "Camera unavailable")
+                }
+            }
+        }, ContextCompat.getMainExecutor(context))
+
+        onDispose {
+            active = false
+
+            if (future.isDone) {
+                runCatching {
+                    future.get().unbindAll()
+                }
+            }
+        }
+    }
+
+    AndroidView(
+        factory = { previewView },
+        modifier = modifier
+    )
 }
